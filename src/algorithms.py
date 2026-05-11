@@ -7,11 +7,9 @@ def dynamic_programming_knapsack(weights, values, capacity):
     Optimum sonucu verir.
     """
 
-    n = len(weights)
-
     dp = [0] * (capacity + 1)
 
-    for i in range(n):
+    for i in range(len(weights)):
         weight = weights[i]
         value = values[i]
 
@@ -50,18 +48,45 @@ def genetic_algorithm_knapsack(
     weights,
     values,
     capacity,
-    population_size=50,
-    generations=100,
-    mutation_rate=0.01
+    population_size=80,
+    generations=150,
+    mutation_rate=0.02
 ):
     """
     0/1 Knapsack problemini Genetik Algoritma ile yaklaşık olarak çözer.
+    Kapasiteyi aşan bireyler onarılarak geçerli hale getirilir.
     """
 
     n = len(weights)
 
+    def repair(individual):
+        total_weight = sum(weights[i] for i in range(n) if individual[i] == 1)
+
+        while total_weight > capacity:
+            selected_items = [i for i in range(n) if individual[i] == 1]
+
+            if not selected_items:
+                break
+
+            remove_index = random.choice(selected_items)
+            individual[remove_index] = 0
+            total_weight -= weights[remove_index]
+
+        return individual
+
     def create_individual():
-        return [random.randint(0, 1) for _ in range(n)]
+        individual = [0] * n
+        item_indexes = list(range(n))
+        random.shuffle(item_indexes)
+
+        total_weight = 0
+
+        for i in item_indexes:
+            if total_weight + weights[i] <= capacity and random.random() < 0.5:
+                individual[i] = 1
+                total_weight += weights[i]
+
+        return individual
 
     def fitness(individual):
         total_weight = 0
@@ -80,24 +105,26 @@ def genetic_algorithm_knapsack(
     def crossover(parent1, parent2):
         point = random.randint(1, n - 1)
         child = parent1[:point] + parent2[point:]
-        return child
+        return repair(child)
 
     def mutate(individual):
         for i in range(n):
             if random.random() < mutation_rate:
                 individual[i] = 1 - individual[i]
-        return individual
+
+        return repair(individual)
 
     population = [create_individual() for _ in range(population_size)]
 
     for _ in range(generations):
         population.sort(key=fitness, reverse=True)
 
-        new_population = population[:10]
+        elite_count = max(2, population_size // 10)
+        new_population = population[:elite_count]
 
         while len(new_population) < population_size:
-            parent1 = random.choice(population[:25])
-            parent2 = random.choice(population[:25])
+            parent1 = random.choice(population[:population_size // 2])
+            parent2 = random.choice(population[:population_size // 2])
 
             child = crossover(parent1, parent2)
             child = mutate(child)
